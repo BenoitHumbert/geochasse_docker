@@ -1,0 +1,72 @@
+# Docker Compose overrides
+/compose.override.yml
+
+# Secrets
+secrets/*
+
+# Data directories
+/data/
+/directus/uploads/
+/extensions/
+/templates/
+
+# Caddy runtime data
+/caddy/data/
+/caddy/config/
+
+# Environment files
+.env
+.env.local
+.env.production
+.env.*.local
+*.env
+crowdsec/.env
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Backups
+/backups/
+*.sql
+*.backup
+*.bak
+
+# CrowdSec runtime data
+/crowdsec/data/
+/crowdsec/config/local_api_credentials.yaml
+/crowdsec/config/online_api_credentials.yaml
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+
+# IDE files
+.vscode/
+.idea/
+*.sublime-*
+*.sublime-project
+*.sublime-workspace
+
+# Node modules (if any)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python (if any)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/

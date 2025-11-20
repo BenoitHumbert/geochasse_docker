@@ -1,0 +1,13 @@
+---
+# CrowdSec Acquisition Configuration
+# This file defines which log sources CrowdSec should monitor
+
+# Caddy access logs
+filenames:
+  - /var/log/caddy/access.log
+labels:
+  type: caddy
+
+---
+# Additional logs can be added here
+# For example, auth logs, application logs, etc.

@@ -1,0 +1,44 @@
+localhost {
+	# Access logging for CrowdSec (optional in dev)
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 10mb
+			roll_keep 3
+			roll_keep_for 168h
+		}
+		format json
+	}
+
+	# Security headers (development mode - less strict)
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	# Rate limiting (more permissive in dev)
+	rate_limit {
+		zone dynamic {
+			key {remote_host}
+			events 200
+			window 1m
+		}
+	}
+
+	# Request size limit (100 MB for file uploads)
+	request_body {
+		max_size 100MB
+	}
+
+	# Enable gzip compression
+	encode gzip
+
+	# Reverse proxy to Directus
+	reverse_proxy http://directus:8055 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
