@@ -37,7 +37,16 @@ services:
       timeout: 10s
       retries: 3
 
-
+  # ============================================================================
+  # DATABASE SERVICE (Local PostgreSQL)
+  # ============================================================================
+  # This runs PostgreSQL in a Docker container on the same server as Directus.
+  #
+  # FOR EXTERNAL DATABASE:
+  # 1. Comment out this entire 'database' service section
+  # 2. Uncomment the DB_HOST, DB_PORT variables in the 'directus' service below
+  # 3. See docs/EXTERNAL_DATABASE.md for full setup guide
+  # ============================================================================
   database:
     image: postgis/postgis:16-3.4
     restart: always
@@ -86,9 +95,13 @@ services:
       - ./directus/uploads:/directus/uploads
       - ./extensions:/directus/extensions
       - ./templates:/directus/templates
+
+    # FOR LOCAL DATABASE: Keep this as-is
     depends_on:
       database:
         condition: service_healthy
+
+    # FOR EXTERNAL DATABASE: Comment out 'depends_on' above and remove 'backend' network
     deploy:
       resources:
         limits:
@@ -122,12 +135,26 @@ services:
       EMAIL_SMTP_PASSWORD_FILE: '/run/secrets/email_smtp_password'
       PASSWORD_RESET_URL_ALLOW_LIST: 'https://geochasseresetpassword.bhdev.org'
 
+      # ============================================================================
+      # DATABASE CONNECTION
+      # ============================================================================
       DB_CLIENT: "pg"
-      DB_HOST: "database"
+
+      # FOR LOCAL DATABASE (default):
+      DB_HOST: "database"              # Use the Docker service name
       DB_PORT: "5432"
+
+      # FOR EXTERNAL DATABASE: Uncomment and modify these lines instead
+      # DB_HOST: "db.example.com"      # Your PostgreSQL server hostname or IP
+      # DB_PORT: "5432"                # Default PostgreSQL port
+      # DB_SSL: "true"                 # Enable SSL for remote connections (recommended)
+      # DB_SSL_REJECT_UNAUTHORIZED: "false"  # Only if using self-signed certificates
+
+      # Database credentials (same for local or external)
       DB_DATABASE: "directus"
       DB_USER: "directus"
       DB_PASSWORD_FILE: '/run/secrets/database_password'
+      # ============================================================================
 
       CACHE_ENABLED: "false"
 
@@ -189,7 +216,11 @@ secrets:
 #   redis_data:
 
 networks:
+  # Frontend network: Caddy <-> Directus <-> CrowdSec
   frontend:
     driver: bridge
+
+  # Backend network: Directus <-> Database
+  # FOR EXTERNAL DATABASE: You can remove this network if not using local database
   backend:
     driver: bridge

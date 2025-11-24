@@ -130,6 +130,20 @@ docker compose up -d
 - En production, n'utilisez PAS de fichier `compose.override.yml`. Transférez uniquement `compose.yml` sur le serveur.
 - Les secrets de production (`secrets/`) sont différents des secrets de dev (`secrets/dev/`)
 
+### 4. Production avec base de données externe
+
+Pour séparer la base de données sur un serveur distant (scalabilité, réplication, etc.) :
+
+**👉 Voir le guide complet : [docs/EXTERNAL_DATABASE.md](docs/EXTERNAL_DATABASE.md)**
+
+Avantages :
+- ✅ Séparation des services
+- ✅ Réplication PostgreSQL native
+- ✅ Scalabilité horizontale
+- ✅ Backups indépendants
+
+**Note** : Toutes les modifications nécessaires sont déjà commentées dans `compose.yml`.
+
 ---
 
 ## ⚙️ Configuration

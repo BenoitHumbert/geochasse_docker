@@ -4,6 +4,23 @@ Liste des tâches à effectuer avant et après le déploiement en production.
 
 ---
 
+## ✅ Checklist rapide (décisions architecturales)
+
+Avant de commencer le déploiement, décider :
+
+- [ ] **Base de données** : Locale sur Docker OU serveur externe ?
+  - Locale : Plus simple, tout sur un serveur
+  - Externe : Meilleure scalabilité, réplication, backups séparés
+  - 👉 Si externe : voir étape 6b et [docs/EXTERNAL_DATABASE.md](docs/EXTERNAL_DATABASE.md)
+
+- [ ] **Ports Caddy** : Décommenter les ports 80/443 dans `compose.yml` (lignes 11-14)
+
+- [ ] **Secrets** : Utiliser `printf` (pas `echo`) pour éviter les retours à la ligne
+
+- [ ] **Pas de `compose.override.yml`** sur le serveur de production (uniquement en dev)
+
+---
+
 ## 📋 Avant le déploiement
 
 ### 1. Préparer le serveur Hetzner
@@ -103,13 +120,13 @@ cd /opt/geochasse_docker
 cp secrets/database_password.txt.dist secrets/database_password.txt
 cp secrets/directus_admin_password.txt.dist secrets/directus_admin_password.txt
 
-# Générer des mots de passe forts
-echo "$(openssl rand -base64 48)" > secrets/database_password.txt
-echo "$(openssl rand -base64 48)" > secrets/directus_admin_password.txt
-echo "$(openssl rand -base64 64)" > secrets/directus_secret.txt
+# Générer des mots de passe forts (IMPORTANT: utiliser printf pour éviter les retours à la ligne)
+printf "%s" "$(openssl rand -base64 48)" > secrets/database_password.txt
+printf "%s" "$(openssl rand -base64 48)" > secrets/directus_admin_password.txt
+printf "%s" "$(openssl rand -base64 64)" > secrets/directus_secret.txt
 
 # Ajouter le mot de passe email SMTP
-echo "VOTRE_MOT_DE_PASSE_SMTP" > secrets/email_smtp_password.txt
+printf "VOTRE_MOT_DE_PASSE_SMTP" > secrets/email_smtp_password.txt
 
 # Sécuriser les permissions
 chmod 600 secrets/*.txt
@@ -134,6 +151,28 @@ grep -E "(PUBLIC_URL|ADMIN_EMAIL|CORS_ORIGIN)" compose.yml
 - [ ] `ADMIN_EMAIL: 'humbert.dev@gmail.com'`
 - [ ] `CORS_ORIGIN` contient vos domaines frontend
 - [ ] **IMPORTANT**: Pas de fichier `compose.override.yml` sur le serveur (uniquement pour dev)
+- [ ] Les ports sont décommentés dans le service `caddy` (lignes 11-14) pour exposer 80/443
+
+### 6b. (Optionnel) Base de données externe
+
+**Si vous souhaitez héberger PostgreSQL sur un serveur séparé pour plus de scalabilité :**
+
+📖 **Voir le guide complet : [docs/EXTERNAL_DATABASE.md](docs/EXTERNAL_DATABASE.md)**
+
+**Avantages :**
+- ✅ Séparation des services (Directus sur un serveur, DB sur un autre)
+- ✅ Réplication PostgreSQL pour haute disponibilité
+- ✅ Scalabilité horizontale plus facile
+- ✅ Backups indépendants
+
+**Modifications à faire dans `compose.yml` :**
+1. Commenter toute la section `database` (lignes 40-85)
+2. Modifier `DB_HOST: "database"` → `DB_HOST: "db.example.com"` (ligne 144→148)
+3. Décommenter `DB_SSL: "true"` (ligne 150) pour sécuriser la connexion
+4. Commenter `depends_on: database` (lignes 100-102)
+5. Optionnel : Retirer le réseau `backend`
+
+**Note** : Toutes les instructions sont déjà commentées dans `compose.yml`, il suffit de suivre les indications.
 
 ### 7. Démarrer les services
 
