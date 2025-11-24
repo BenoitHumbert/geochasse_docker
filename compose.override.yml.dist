@@ -1,10 +1,11 @@
 services:
   caddy:
     restart: unless-stopped
+    # Override ports to avoid conflicts with other projects
     ports:
-      - "8080:80"
-      - "8443:443"
-      - "8443:443/udp"
+      - "8080:80"      # HTTP on port 8080 (instead of 80)
+      - "8443:443"     # HTTPS on port 8443 (instead of 443)
+      - "8443:443/udp" # HTTP/3 on port 8443 (instead of 443)
     volumes:
       - ./caddy/Caddyfile.dev:/etc/caddy/Caddyfile
 
@@ -12,7 +13,6 @@ services:
     restart: unless-stopped
     # Required when running on platform other than amd64, like Apple M1/M2:
     platform: linux/amd64
-
 
   directus:
     restart: unless-stopped
@@ -25,5 +25,22 @@ services:
       # - cache
       - database
     environment:
+      ADMIN_EMAIL: "geochasselocalhost@gmail.com"
       PUBLIC_URL: 'http://localhost:8056'
       LOG_LEVEL: 'debug'
+
+  # Disable CrowdSec in development (not needed for local dev)
+  crowdsec:
+    deploy:
+      replicas: 0
+
+# Override secrets to use dev-specific files
+secrets:
+  database_password:
+    file: ./secrets/dev/database_password.txt
+  directus_secret:
+    file: ./secrets/dev/directus_secret.txt
+  directus_admin_password:
+    file: ./secrets/dev/directus_admin_password.txt
+  email_smtp_password:
+    file: ./secrets/dev/email_smtp_password.txt

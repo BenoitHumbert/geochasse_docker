@@ -3,6 +3,10 @@
 
 # Secrets
 secrets/*
+!secrets/*.dist
+!secrets/dev/
+secrets/dev/*
+!secrets/dev/*.dist
 
 # Data directories
 /data/

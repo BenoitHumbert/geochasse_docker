@@ -6,10 +6,12 @@ services:
       - NET_ADMIN
     networks:
       - frontend
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+    # Ports are defined in compose.override.yml for dev (8080/8443)
+    # For production, uncomment and use standard ports:
+    # ports:
+    #   - "80:80"
+    #   - "443:443"
+    #   - "443:443/udp"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - ./caddy/data:/data
@@ -146,20 +148,6 @@ services:
       timeout: 10s
       retries: 3
 
-
-secrets:
-  database_password:
-    file: ./secrets/database_password.txt
-  directus_secret:
-    file: ./secrets/directus_secret.txt
-  directus_admin_password:
-    file: ./secrets/directus_admin_password.txt
-  email_smtp_password :
-    file : ./secrets/email_smtp_password.txt
-
-# volumes:
-#   redis_data:
-
   crowdsec:
     image: crowdsecurity/crowdsec:latest
     container_name: crowdsec
@@ -187,31 +175,18 @@ secrets:
         max-size: "10m"
         max-file: "3"
 
-  caddy-bouncer:
-    image: fbonalair/caddy-crowdsec-bouncer:latest
-    container_name: caddy-bouncer
-    restart: always
-    networks:
-      - frontend
-    environment:
-      - CROWDSEC_BOUNCER_API_KEY=${CROWDSEC_BOUNCER_API_KEY}
-      - CROWDSEC_AGENT_HOST=crowdsec:8080
-      - BOUNCER_LOG_LEVEL=info
-    depends_on:
-      - crowdsec
-    deploy:
-      resources:
-        limits:
-          cpus: '0.25'
-          memory: 128M
-        reservations:
-          cpus: '0.1'
-          memory: 64M
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+secrets:
+  database_password:
+    file: ./secrets/database_password.txt
+  directus_secret:
+    file: ./secrets/directus_secret.txt
+  directus_admin_password:
+    file: ./secrets/directus_admin_password.txt
+  email_smtp_password:
+    file: ./secrets/email_smtp_password.txt
+
+# volumes:
+#   redis_data:
 
 networks:
   frontend:

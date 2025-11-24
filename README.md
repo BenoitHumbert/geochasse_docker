@@ -20,16 +20,22 @@ Production-ready Docker Compose setup for Directus CMS with Caddy reverse proxy,
 
 ### Services
 
-- **Caddy** (ports 8080, 8443): Reverse proxy with automatic HTTPS
-- **Directus** (internal only): Headless CMS
+- **Caddy** (ports 80/443 production, 8080/8443 dev): Reverse proxy with automatic HTTPS
+- **Directus** (internal only, 8056 in dev): Headless CMS
 - **PostgreSQL/PostGIS**: Database with geospatial support
+- **CrowdSec** (production only): Intrusion Prevention System for log analysis
 
 ### Network Segmentation
 
-- **Frontend network**: Caddy ↔ Directus
+- **Frontend network**: Caddy ↔ Directus ↔ CrowdSec
 - **Backend network**: Directus ↔ Database
 
 The database is isolated from direct internet access.
+
+### Environment Profiles
+
+- **Development** (`docker compose up`): CrowdSec disabled via `compose.override.yml`, custom ports (8080/8443/8056)
+- **Production** (`docker compose up`): CrowdSec enabled, standard ports (80/443)
 
 ---
 
@@ -47,28 +53,7 @@ The database is isolated from direct internet access.
 
 ### 1. Clone and Setup
 
-```bash
-# Navigate to project directory
-cd geochasse_docker
-
-# Create secrets from templates
-cp secrets/database_password.txt.dist secrets/database_password.txt
-cp secrets/directus_admin_password.txt.dist secrets/directus_admin_password.txt
-
-# Edit secrets with strong passwords
-nano secrets/database_password.txt
-nano secrets/directus_admin_password.txt
-
-# Generate Directus secret key
-echo "$(openssl rand -base64 64)" > secrets/directus_secret.txt
-
-# Set email password
-echo "your-email-password" > secrets/email_smtp_password.txt
-
-# Secure permissions
-chmod 600 secrets/*.txt
-chmod 700 secrets/
-```
+**Note**: Les secrets sont séparés entre développement (`secrets/dev/`) et production (`secrets/`).
 
 ### 2. Development Setup
 
@@ -76,28 +61,74 @@ chmod 700 secrets/
 # Copy override template
 cp compose.override.yml.dist compose.override.yml
 
-# Start services
+# Create dev secrets from templates
+cp secrets/dev/database_password.txt.dist secrets/dev/database_password.txt
+cp secrets/dev/directus_admin_password.txt.dist secrets/dev/directus_admin_password.txt
+cp secrets/dev/email_smtp_password.txt.dist secrets/dev/email_smtp_password.txt
+
+# Generate Directus secret key for dev (without trailing newline)
+printf "%s" "$(openssl rand -base64 64)" > secrets/dev/directus_secret.txt
+
+# Edit dev secrets with simple passwords (it's dev, keep it simple!)
+# IMPORTANT: Use printf (not echo) to avoid trailing newlines
+printf "your_password" > secrets/dev/database_password.txt
+printf "your_admin_password" > secrets/dev/directus_admin_password.txt
+
+# Secure permissions
+chmod 600 secrets/dev/*.txt
+chmod 700 secrets/dev/
+
+# Start services (CrowdSec automatically disabled in dev)
 docker compose up -d
 
 # View logs
 docker compose logs -f
 
-# Access Directus
-# Open http://localhost:8056 in your browser
+# Access Directus via Caddy proxy
+# Open http://localhost:8080 in your browser
+# Or directly via Directus: http://localhost:8056
 ```
+
+**Notes importantes** :
+- CrowdSec est automatiquement désactivé en développement via [compose.override.yml](compose.override.yml). Cela économise des ressources et simplifie l'environnement local.
+- Les ports de développement (8080/8443/8056) permettent d'exécuter plusieurs projets Docker Compose simultanément sans conflits de ports.
 
 ### 3. Production Setup
 
 ```bash
+# Create production secrets from templates
+cp secrets/database_password.txt.dist secrets/database_password.txt
+cp secrets/directus_admin_password.txt.dist secrets/directus_admin_password.txt
+cp secrets/email_smtp_password.txt.dist secrets/email_smtp_password.txt
+
+# Generate strong Directus secret key for production (without trailing newline)
+printf "%s" "$(openssl rand -base64 64)" > secrets/directus_secret.txt
+
+# Edit production secrets with STRONG passwords (64+ characters!)
+# IMPORTANT: Use printf (not echo) to avoid trailing newlines
+printf "strong_password_64_chars" > secrets/database_password.txt
+printf "strong_admin_password_64_chars" > secrets/directus_admin_password.txt
+printf "your_email_password" > secrets/email_smtp_password.txt
+
+# Secure permissions
+chmod 600 secrets/*.txt
+chmod 700 secrets/
+
 # Edit production configuration
 nano compose.yml
-# Update PUBLIC_URL to your domain
+# 1. Update PUBLIC_URL to your domain
+# 2. Uncomment the ports section in the caddy service (lines 11-14)
+#    to expose ports 80 and 443
 
-# Start services
+# Start services (CrowdSec enabled by default)
 docker compose up -d
 
 # Directus will be available at your configured domain via HTTPS
 ```
+
+**Important**:
+- En production, n'utilisez PAS de fichier `compose.override.yml`. Transférez uniquement `compose.yml` sur le serveur.
+- Les secrets de production (`secrets/`) sont différents des secrets de dev (`secrets/dev/`)
 
 ---
 
@@ -143,6 +174,18 @@ All services use JSON logging with rotation:
 - ✅ Network segmentation (frontend/backend)
 - ✅ Database not exposed to internet
 - ✅ Directus only accessible via Caddy reverse proxy
+- ✅ CrowdSec IPS (production only)
+
+### CrowdSec Protection (Production)
+- ✅ Real-time log analysis of Caddy access logs
+- ✅ Detection of suspicious activity and attack patterns
+- ✅ Protection against brute-force attempts
+- ✅ Community intelligence (shared threat data)
+- ✅ Alerts on detected threats
+- ✅ Optional: Web dashboard for monitoring (free)
+- ✅ Optional: Automatic IP blocking with firewall bouncer
+
+**Note**: Par défaut, CrowdSec analyse et détecte les menaces. Pour bloquer automatiquement les IPs malveillantes, installez le firewall bouncer sur le serveur (voir [TODO.md](TODO.md) étape 8C).
 
 ### Caddy Security Headers
 - ✅ HSTS (HTTP Strict Transport Security)
@@ -383,7 +426,7 @@ docker compose pull
 # Build custom Directus image
 docker compose build
 
-# Start in production mode
+# Start all services (CrowdSec included)
 docker compose up -d
 
 # Verify all containers are healthy
@@ -395,6 +438,8 @@ docker compose logs -f
 # Run health check
 ./scripts/healthcheck.sh
 ```
+
+**Important**: Vérifiez qu'il n'y a PAS de fichier `compose.override.yml` sur le serveur de production.
 
 ### First-Time Setup
 
@@ -439,9 +484,9 @@ Caddy automatically obtains and renews Let's Encrypt certificates.
 
 ```
 geochasse_docker/
-├── compose.yml                 # Main Docker Compose file (production)
+├── compose.yml                 # Main Docker Compose file
 ├── compose.override.yml.dist   # Development override template
-├── compose.override.yml        # Development override (gitignored)
+├── compose.override.yml        # Development override (gitignored, NOT for production)
 ├── .gitignore                  # Git ignore rules
 ├── README.md                   # This file
 │

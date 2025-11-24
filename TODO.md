@@ -133,7 +133,7 @@ grep -E "(PUBLIC_URL|ADMIN_EMAIL|CORS_ORIGIN)" compose.yml
 - [ ] `PUBLIC_URL: 'https://geochasse_directus.bhdev.org'`
 - [ ] `ADMIN_EMAIL: 'humbert.dev@gmail.com'`
 - [ ] `CORS_ORIGIN` contient vos domaines frontend
-- [ ] Pas de `compose.override.yml` présent (c'est pour le dev uniquement)
+- [ ] **IMPORTANT**: Pas de fichier `compose.override.yml` sur le serveur (uniquement pour dev)
 
 ### 7. Démarrer les services
 
@@ -142,7 +142,7 @@ grep -E "(PUBLIC_URL|ADMIN_EMAIL|CORS_ORIGIN)" compose.yml
 docker network create geochasse_frontend 2>/dev/null || true
 docker network create geochasse_backend 2>/dev/null || true
 
-# Démarrer les services
+# Démarrer TOUS les services (CrowdSec inclus)
 docker compose up -d
 
 # Vérifier que tout démarre correctement
@@ -153,7 +153,30 @@ docker compose logs -f
 watch -n 2 'docker compose ps'
 ```
 
+**IMPORTANT**:
+- En **production** : `docker compose up -d` (sans `compose.override.yml` = CrowdSec actif)
+- En **développement** : `docker compose up -d` (avec `compose.override.yml` = CrowdSec désactivé)
+
 ### 8. Configurer CrowdSec (protection avancée)
+
+**Note**: CrowdSec démarre automatiquement en production (pas de `compose.override.yml`).
+
+#### 📌 IMPORTANT : Comprendre CrowdSec
+
+**Sans bouncer firewall (configuration actuelle) :**
+- ✅ CrowdSec **DÉTECTE** les attaques dans les logs
+- ✅ CrowdSec **ANALYSE** les comportements suspects
+- ✅ CrowdSec **ALERTE** sur les menaces
+- ❌ CrowdSec **ne BLOQUE PAS** automatiquement les IPs
+
+**Avec bouncer firewall (étape 8.1 ci-dessous) :**
+- ✅ CrowdSec détecte **ET bloque automatiquement** les IPs
+- ✅ Les IPs malveillantes sont bannies via iptables
+- ✅ Protection en temps réel active
+
+---
+
+#### Étape 8A : Initialiser CrowdSec (détection uniquement)
 
 ```bash
 # Initialiser CrowdSec
@@ -161,38 +184,159 @@ watch -n 2 'docker compose ps'
 
 # Suivre les instructions à l'écran
 # Cela va :
-# - Générer la clé API du bouncer
 # - Installer les collections de règles
 # - Configurer l'analyse des logs Caddy
+
+# Redémarrer les services
+docker compose down
+docker compose up -d
 ```
 
 **Vérifier CrowdSec :**
 ```bash
+# Vérifier que CrowdSec tourne
+docker compose ps crowdsec
+
 # Voir les métriques
 docker exec crowdsec cscli metrics
 
-# Voir les décisions (IPs bannies)
+# Voir les décisions (IPs détectées)
 docker exec crowdsec cscli decisions list
 
 # Voir les alertes
 docker exec crowdsec cscli alerts list
 ```
 
-**(Optionnel) Inscription CrowdSec Console :**
-1. Créer un compte sur https://app.crowdsec.net
-2. Obtenir une clé d'inscription (enroll key)
-3. Enregistrer votre instance :
-   ```bash
-   docker exec crowdsec cscli console enroll VOTRE_CLE_INSCRIPTION
-   ```
-4. Accéder au dashboard web pour voir les statistiques
+---
 
-**Ce que CrowdSec vous apporte :**
-- ✅ Bannissement automatique des IPs malveillantes
-- ✅ Protection contre brute-force
-- ✅ Intelligence collective (blocklists partagées)
-- ✅ Dashboard web de monitoring
-- ✅ Alertes sur attaques détectées
+#### Étape 8B : Activer le Dashboard Web (monitoring graphique) 🎨
+
+**Accès au dashboard CrowdSec Console** (gratuit, hébergé par CrowdSec) :
+
+1. **Créer un compte** sur https://app.crowdsec.net
+
+2. **Obtenir votre clé d'enroll** :
+   - Connectez-vous sur https://app.crowdsec.net
+   - Allez dans "Enroll" ou "Add Instance"
+   - Copiez votre clé d'enroll
+
+3. **Enregistrer votre serveur** :
+   ```bash
+   docker exec crowdsec cscli console enroll VOTRE_CLE_ENROLL
+   ```
+
+4. **Accéder au dashboard** : https://app.crowdsec.net
+
+**Ce que vous verrez dans le dashboard :**
+- 📊 **Graphiques en temps réel** : Nombre d'attaques, IPs bloquées, alertes
+- 🌍 **Carte mondiale** : Origine géographique des attaques
+- 📈 **Historique** : Évolution des menaces sur 7/30 jours
+- 🚨 **Alertes détaillées** : Type d'attaque, scénarios déclenchés
+- 📋 **Liste des décisions** : IPs bannies avec durée et raison
+- 🔔 **Notifications** : Alertes par email sur activité suspecte
+
+**Gratuit, aucune limitation !**
+
+---
+
+#### Étape 8C : Activer le BLOCAGE automatique (Firewall Bouncer) 🛡️
+
+**Installation du bouncer firewall sur le serveur** :
+
+```bash
+# Installer le dépôt CrowdSec
+curl -s https://packagecloud.io/install/repositories/crowdsec/crowdsec/script.deb.sh | sudo bash
+
+# Installer le firewall bouncer
+sudo apt-get install crowdsec-firewall-bouncer-iptables -y
+```
+
+**Générer une clé API pour le bouncer** :
+
+```bash
+# Générer une clé API bouncer dans CrowdSec Docker
+docker exec crowdsec cscli bouncers add firewall-bouncer
+
+# Copier la clé API affichée (exemple: a1b2c3d4e5f6...)
+```
+
+**Configurer le bouncer** :
+
+```bash
+# Éditer la configuration
+sudo nano /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+```
+
+**Contenu du fichier** :
+```yaml
+# API de CrowdSec (Docker sur localhost)
+api_url: http://127.0.0.1:8080
+api_key: VOTRE_CLE_API_BOUNCER_ICI
+
+# Mode de blocage
+mode: iptables
+
+# Action sur les décisions
+deny_action: DROP
+deny_log: true
+
+# Durée de ban (en secondes, 0 = durée décidée par CrowdSec)
+ban_duration: 0
+
+# Mise à jour des décisions
+update_frequency: 10s
+```
+
+**Démarrer le bouncer** :
+
+```bash
+# Démarrer et activer au démarrage
+sudo systemctl enable crowdsec-firewall-bouncer
+sudo systemctl start crowdsec-firewall-bouncer
+
+# Vérifier le statut
+sudo systemctl status crowdsec-firewall-bouncer
+```
+
+**Vérifier que le blocage fonctionne** :
+
+```bash
+# Voir les règles iptables ajoutées
+sudo iptables -L -n | grep CROWDSEC
+
+# Voir les IPs bannies
+docker exec crowdsec cscli decisions list
+
+# Tester : simuler une attaque (attention, va bloquer votre IP !)
+# for i in {1..20}; do curl -I https://geochasse_directus.bhdev.org/admin; done
+# Votre IP devrait être bannie après 10-15 tentatives rapides
+```
+
+**Débannir une IP manuellement (si besoin)** :
+
+```bash
+# Débannir une IP spécifique
+docker exec crowdsec cscli decisions delete --ip 1.2.3.4
+
+# Débannir toutes les décisions
+docker exec crowdsec cscli decisions delete --all
+```
+
+---
+
+#### Résumé CrowdSec
+
+**Ce que vous avez maintenant :**
+- ✅ **Détection** : Analyse des logs Caddy (étape 8A)
+- ✅ **Monitoring** : Dashboard web graphique (étape 8B)
+- ✅ **Blocage** : IPs bannies automatiquement (étape 8C)
+- ✅ **Intelligence** : Protection collective mondiale
+
+**Pourquoi désactivé en développement ?**
+- Pas de menace externe en local
+- Économise CPU/RAM (~100-200MB)
+- Simplifie les logs
+- Pas besoin de configuration CrowdSec
 
 ---
 

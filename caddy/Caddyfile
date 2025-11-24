@@ -21,15 +21,6 @@ https://geochasse_directus.bhdev.org {
 		-Server
 	}
 
-	# Rate limiting
-	rate_limit {
-		zone dynamic {
-			key {remote_host}
-			events 100
-			window 1m
-		}
-	}
-
 	# Request size limit (100 MB for file uploads)
 	request_body {
 		max_size 100MB
