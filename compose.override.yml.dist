@@ -28,6 +28,8 @@ services:
       ADMIN_EMAIL: "geochasselocalhost@gmail.com"
       PUBLIC_URL: 'http://localhost:8056'
       LOG_LEVEL: 'debug'
+      CORS_ENABLED: 'true'
+      CORS_ORIGIN: '*'
 
   # Disable CrowdSec in development (not needed for local dev)
   crowdsec:
